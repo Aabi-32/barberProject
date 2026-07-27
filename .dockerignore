@@ -1,0 +1,16 @@
+.brb_env/
+__pycache__/
+*.pyc
+*.pyo
+.git/
+.gitignore
+.gitattributes
+.env
+db.sqlite3
+staticfiles/
+media/
+schema.json
+*.txt
+!requirements.txt
+.vscode/
+.idea/

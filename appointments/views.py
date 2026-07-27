@@ -54,6 +54,26 @@ class appointmentsView(GenericViewSet):
         serializer = self.get_serializer(appointment)
         return Response(serializer.data)
 
+    @action(detail=True, methods=['PATCH'])
+    def confirm(self, request, pk=None):
+        try:
+            appointment = self.get_queryset().get(pk=pk)
+        except Appointments.DoesNotExist:
+            return Response({"error": "Appointment not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        if appointment.barber_id != request.user.id:
+            return Response(
+                {"error": "Only the assigned barber can confirm this appointment."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        try:
+            appointmentService.confirm_appointment(appointment)
+        except AppointmentException as e:
+            return Response({"error": e.message}, status=status.HTTP_400_BAD_REQUEST)
+
+        return Response({"message": "Appointment confirmed."})
+
     @action(detail=True, methods=['POST'])
     def cancel(self, request, pk=None):
         try:

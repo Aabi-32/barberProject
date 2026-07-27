@@ -29,17 +29,11 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
 
-    # Clerk is the source of truth for identity; this is the join key between
-    # a Clerk user and this row. Null only for Django-only accounts (e.g.
-    # createsuperuser) that have no Clerk identity.
-    clerk_id = models.CharField(max_length=255, unique=True, null=True, blank=True, db_index=True)
-
     first_name = models.CharField(max_length=50, blank=True, null=True)
     last_name = models.CharField(max_length=50, blank=True, null=True)
     email = models.EmailField(max_length=254, unique=True, blank=True, null=True)
     role = models.CharField(choices=ROLE_CHOICES, max_length=25, default='customer', db_index=True)
     phone_number = models.CharField(max_length=30, blank=True, null=True)
-    # Clerk hosts avatars on its own CDN; store the URL rather than re-uploading the image.
     profile_photo_url = models.URLField(max_length=500, blank=True, null=True)
 
     is_active = models.BooleanField(default=True)
@@ -51,7 +45,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     #REQUIRED_FIELDS = []
 
     def __str__(self):
-        return self.email or self.clerk_id or str(self.id)
+        return self.email or str(self.id)
 
 
 class BarberProfile(models.Model):

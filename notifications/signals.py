@@ -1,12 +1,7 @@
 from django.db.models.signals import post_save
 from django.dispatch import Signal, receiver
 
-# ---------------------------------------------------------------------------
-# Custom domain signals
-#
-# To migrate to Celery: replace the body of each _notify_* handler with
-#     your_task.delay(appointment.pk)   or   your_task.delay(review.pk)
-# and let the task reload the object with select_related inside the worker.
+
 # ---------------------------------------------------------------------------
 
 appointment_booked = Signal()     # kwargs: appointment
@@ -60,6 +55,14 @@ def _notify_appointment_booked(sender, appointment, **kwargs):
         body=f"Your appointment with {appointment.barber} is pending confirmation.",
         related_object=appointment,
     )
+    notificationService.send_email(
+        user=appointment.customer,
+        subject="Booking received",
+        message=(
+            f"Your appointment with {appointment.barber} on "
+            f"{appointment.timeslot.start_datetime:%b %d at %H:%M} is pending confirmation."
+        ),
+    )
 
 
 @receiver(appointment_confirmed)
@@ -70,6 +73,14 @@ def _notify_appointment_confirmed(sender, appointment, **kwargs):
         title="Appointment Confirmed",
         body=f"Your appointment on {appointment.timeslot.start_datetime:%b %d at %H:%M} is confirmed.",
         related_object=appointment,
+    )
+    notificationService.send_email(
+        user=appointment.customer,
+        subject="Appointment confirmed",
+        message=(
+            f"Your appointment with {appointment.barber} on "
+            f"{appointment.timeslot.start_datetime:%b %d at %H:%M} is confirmed."
+        ),
     )
 
 
@@ -88,6 +99,14 @@ def _notify_appointment_cancelled(sender, appointment, **kwargs):
         body=f"{appointment.customer}'s appointment on {appointment.timeslot.start_datetime:%b %d at %H:%M} was cancelled.",
         related_object=appointment,
     )
+    notificationService.send_email(
+        user=appointment.customer,
+        subject="Appointment cancelled",
+        message=(
+            f"Your appointment with {appointment.barber} on "
+            f"{appointment.timeslot.start_datetime:%b %d at %H:%M} was cancelled."
+        ),
+    )
 
 
 @receiver(appointment_completed)
@@ -99,6 +118,14 @@ def _notify_appointment_completed(sender, appointment, **kwargs):
         body=f"Thanks for visiting {appointment.barber}! Leave a review to share your experience.",
         related_object=appointment,
     )
+    notificationService.send_email(
+        user=appointment.customer,
+        subject="Thanks for visiting",
+        message=(
+            f"Thanks for visiting {appointment.barber}! "
+            "Leave a review in the app to share your experience."
+        ),
+    )
 
 
 @receiver(review_created)
@@ -109,4 +136,9 @@ def _notify_review_created(sender, review, **kwargs):
         title="New Review",
         body=f"{review.customer} gave you {review.rating}★.",
         related_object=review,
+    )
+    notificationService.send_email(
+        user=review.barber,
+        subject="You've got a new review",
+        message=f"{review.customer} gave you {review.rating} out of 5 stars.",
     )

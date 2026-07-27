@@ -1,3 +1,4 @@
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import mixins, status
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
@@ -9,7 +10,7 @@ from .serializers import DeviceTokenSerializer, NotificationSerializer
 from .services import notificationService
 
 
-class NotificationsView(mixins.ListModelMixin, GenericViewSet):
+class NotificationsView(mixins.ListModelMixin, mixins.RetrieveModelMixin, GenericViewSet):
 
     serializer_class = NotificationSerializer
     permission_classes = [IsAuthenticated]
@@ -35,6 +36,11 @@ class DeviceTokenView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        request=DeviceTokenSerializer,
+        responses={201: OpenApiResponse(description="Device registered.")},
+        description="Registers (or replaces) the FCM device token for the authenticated user.",
+    )
     def post(self, request):
         serializer = DeviceTokenSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -45,9 +51,13 @@ class DeviceTokenView(APIView):
         )
         return Response(
             {"message": "Device registered.", "device_type": device.device_type},
-            status=status.HTTP_200_OK,
+            status=status.HTTP_201_CREATED,
         )
 
+    @extend_schema(
+        responses={204: OpenApiResponse(description="Device unregistered.")},
+        description="Removes the FCM device token for the authenticated user.",
+    )
     def delete(self, request):
         notificationService.unregister_device(request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)

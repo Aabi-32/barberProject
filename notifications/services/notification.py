@@ -27,11 +27,9 @@ class notificationService:
 
     @staticmethod
     def send_push(user, title, body, related_object=None, data=None):
-        """Save an in-app notification record and attempt an FCM push.
+        
 
-        The FCM step is non-fatal: if the device has no token or the push
-        fails for any reason, the in-app record is already saved and the
-        error is only logged."""
+      
         notification_kwargs = {'recipient': user, 'title': title, 'body': body}
         if related_object is not None:
             notification_kwargs['related_object_type'] = ContentType.objects.get_for_model(related_object)
@@ -54,6 +52,24 @@ class notificationService:
             messaging.send(message)
         except Exception as exc:
             logger.warning("FCM push failed for user %s: %s", user.pk, exc)
+
+    @staticmethod
+    def send_email(user, subject, message):
+        """Queues a transactional email for `user` via Celery (notifications.tasks.send_email_task).
+
+        Best-effort: a user with no email on file, or a broker that's
+        unreachable, is logged and swallowed rather than raised — email
+        delivery must never break the request/response cycle it was
+        triggered from (mirrors send_push's error handling below).
+        """
+        if not getattr(user, 'email', None):
+            return
+
+        from ..tasks import send_email_task
+        try:
+            send_email_task.delay(subject, message, [user.email])
+        except Exception as exc:
+            logger.warning('Could not queue email for user %s: %s', user.pk, exc)
 
     @staticmethod
     def get_user_notifications(user):

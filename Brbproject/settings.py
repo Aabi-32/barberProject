@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
+from datetime import timedelta
 from pathlib import Path
 import environ
 
@@ -29,7 +30,9 @@ SECRET_KEY = env('DJANGO_SECRET_KEY', default='django-insecure-we1vxwa@$-rjq)75l
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env.bool('DEBUG', default=True)
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['localhost', '127.0.0.1'])
+
+CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[])
 
 
 # Application definition
@@ -41,6 +44,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'corsheaders',
     'rest_framework',
     'Auth',
     'reviews',
@@ -53,7 +57,7 @@ AUTH_USER_MODEL = 'Auth.User'
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'Auth.authentication.ClerkJWTAuthentication',
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
@@ -61,16 +65,38 @@ REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
 
-# Clerk (see .env.example for where each value comes from on the Clerk dashboard)
-CLERK_JWKS_URL = env('CLERK_JWKS_URL', default='')
-CLERK_ISSUER = env('CLERK_ISSUER', default='')
-CLERK_SECRET_KEY = env('CLERK_SECRET_KEY', default='')
-CLERK_WEBHOOK_SIGNING_SECRET = env('CLERK_WEBHOOK_SIGNING_SECRET', default='')
-CLERK_AUTHORIZED_PARTIES = env.list('CLERK_AUTHORIZED_PARTIES', default=[])
-CLERK_JWT_LEEWAY_SECONDS = env.int('CLERK_JWT_LEEWAY_SECONDS', default=5)
+# Django issues/verifies its own JWTs directly (no external identity
+# provider). No token_blacklist app is installed, so ROTATE_REFRESH_TOKENS
+# and BLACKLIST_AFTER_ROTATION must stay False — enabling rotation without
+# the blacklist app raises ImproperlyConfigured on first refresh.
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=30),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=14),
+    'ROTATE_REFRESH_TOKENS': False,
+    'BLACKLIST_AFTER_ROTATION': False,
+    'UPDATE_LAST_LOGIN': False,
+    'AUTH_HEADER_TYPES': ('Bearer',),
+    'USER_ID_FIELD': 'id',
+    'USER_ID_CLAIM': 'user_id',
+}
+
+# Firebase Admin SDK service-account credentials, used by
+# notifications/services/notification.py to send FCM push notifications to
+# the mobile app. Push silently no-ops (logs a warning) if this is unset.
+FIREBASE_CREDENTIALS_PATH = env('FIREBASE_CREDENTIALS_PATH', default='')
+
+# The mobile app (React Native / Expo) talks to this API from a different
+# origin (its own dev server / native bundle), so CORS needs to allow it
+# explicitly. Comma-separated list of scheme+host, e.g.
+# "https://app.example.com,exp://192.168.1.10:8081". Falls back to allowing
+# everything in DEBUG so local mobile development isn't blocked by default.
+CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[])
+CORS_ALLOW_ALL_ORIGINS = env.bool('CORS_ALLOW_ALL_ORIGINS', default=DEBUG)
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
+    'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -104,8 +130,14 @@ WSGI_APPLICATION = 'Brbproject.wsgi.application'
 
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        # Defaults to sqlite for local/no-Docker dev. docker-compose.yml sets
+        # DB_ENGINE=django.db.backends.postgresql and the DB_* vars below.
+        'ENGINE': env('DB_ENGINE', default='django.db.backends.sqlite3'),
+        'NAME': env('DB_NAME', default=str(BASE_DIR / 'db.sqlite3')),
+        'USER': env('DB_USER', default=''),
+        'PASSWORD': env('DB_PASSWORD', default=''),
+        'HOST': env('DB_HOST', default=''),
+        'PORT': env('DB_PORT', default=''),
     }
 }
 
@@ -145,9 +177,74 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.0/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        # Manifest storage needs `collectstatic` to have run at least once
+        # (Docker's entrypoint.sh does this) — falls back to plain storage in
+        # local DEBUG dev so `/admin/` still works before that's ever run.
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage" if not DEBUG
+        else "django.contrib.staticfiles.storage.StaticFilesStorage",
+    },
+}
+
+MEDIA_URL = 'media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+
+
+# Email (SMTP) — actual sending happens on a Celery worker via
+# notifications/tasks.send_email_task, never inline in the request/response
+# cycle. Defaults to the console backend in DEBUG so local dev/tests never
+# need real SMTP credentials or network access.
+EMAIL_BACKEND = env(
+    'EMAIL_BACKEND',
+    default='django.core.mail.backends.console.EmailBackend' if DEBUG
+    else 'django.core.mail.backends.smtp.EmailBackend',
+)
+EMAIL_HOST = env('EMAIL_HOST', default='smtp.gmail.com')
+EMAIL_PORT = env.int('EMAIL_PORT', default=587)
+EMAIL_USE_TLS = env.bool('EMAIL_USE_TLS', default=True)
+EMAIL_HOST_USER = env('EMAIL_HOST_USER', default='')
+EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD', default='')
+DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default=EMAIL_HOST_USER or 'no-reply@barberapp.local')
+
+
+# Celery — broker/result backend is Redis (see docker-compose.yml). SMTP
+# emails (notifications/tasks.send_email_task) and the nightly timeslot
+# generation job (appointments/tasks.generate_timeslots_task, scheduled in
+# Brbproject/celery.py) run here instead of inline.
+CELERY_BROKER_URL = env('CELERY_BROKER_URL', default='redis://localhost:6379/0')
+CELERY_RESULT_BACKEND = env('CELERY_RESULT_BACKEND', default='redis://localhost:6379/0')
+CELERY_ACCEPT_CONTENT = ['json']
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_RESULT_SERIALIZER = 'json'
+CELERY_TIMEZONE = TIME_ZONE
+# Runs tasks synchronously, in-process, with no broker required, whenever
+# DEBUG is on (local dev + `manage.py test`) — this is what keeps the
+# existing notification tests passing without a Redis instance running.
+# Docker's .env sets DEBUG=False, so the real worker + Redis broker take
+# over in that environment.
+CELERY_TASK_ALWAYS_EAGER = env.bool('CELERY_TASK_ALWAYS_EAGER', default=DEBUG)
+CELERY_TASK_EAGER_PROPAGATES = False
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "Barber App API",
     "DESCRIPTION": "Barber Management REST API",
     "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+}
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {
+        'console': {'class': 'logging.StreamHandler'},
+    },
+    'root': {
+        'handlers': ['console'],
+        'level': env('DJANGO_LOG_LEVEL', default='INFO'),
+    },
 }

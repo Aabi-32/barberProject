@@ -53,6 +53,16 @@ class appointmentService:
 
     @staticmethod
     @transaction.atomic
+    def confirm_appointment(appointment):
+        if appointment.status != 'pending':
+            raise InvalidAppointmentTransitionException(appointment.status, 'confirm')
+
+        appointment.status = 'confirmed'
+        appointment.save(update_fields=['status', 'updated_at'])
+        return appointment
+
+    @staticmethod
+    @transaction.atomic
     def cancel_appointment(appointment):
         if appointment.status not in ACTIVE_APPOINTMENT_STATUSES:
             raise InvalidAppointmentTransitionException(appointment.status, 'cancel')
