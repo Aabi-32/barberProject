@@ -2,9 +2,9 @@
 x-django-env: &django-env
   DEBUG: "False"
   DB_ENGINE: django.db.backends.postgresql
-  DB_NAME: ${POSTGRES_DB:-brbproject}
-  DB_USER: ${POSTGRES_USER:-brbproject}
-  DB_PASSWORD: ${POSTGRES_PASSWORD:-brbproject}
+  DB_NAME: ${DB_NAME:-brbproject}
+  DB_USER: ${DB_USER:-brbproject}
+  DB_PASSWORD: ${DB_PASSWORD:-brbproject}
   DB_HOST: db
   DB_PORT: "5432"
   CELERY_BROKER_URL: redis://redis:6379/0
