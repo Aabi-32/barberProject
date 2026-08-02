@@ -17,10 +17,7 @@ x-django-env: &django-env
 services:
   db:
     image: postgres:16-alpine
-    environment:
-      POSTGRES_DB: ${POSTGRES_DB:-brbproject}
-      POSTGRES_USER: ${POSTGRES_USER:-brbproject}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-brbproject}
+    environment: *django-env
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -32,6 +29,7 @@ services:
 
   redis:
     image: redis:7-alpine
+    container_name: barber-redis
     volumes:
       - redis_data:/data
     healthcheck:
@@ -85,6 +83,8 @@ services:
     env_file: .env
     environment:
       <<: *django-env
+    volumes:
+       - celery_beat_data:/app/celerybeat-schedule  
     depends_on:
       db:
         condition: service_healthy
@@ -110,3 +110,4 @@ volumes:
   redis_data:
   static_volume:
   media_volume:
+  celery_beat_data:

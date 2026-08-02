@@ -15,21 +15,19 @@ os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'Brbproject.settings')
 
 app = Celery('Brbproject')
 
-# Pull CELERY_* settings from Django settings.py (the "namespace" restricts it
-# to keys prefixed with CELERY_).
+
 app.config_from_object('django.conf:settings', namespace='CELERY')
 
-# Auto-discover a `tasks.py` module inside each installed app.
+
 app.autodiscover_tasks()
 
 app.conf.beat_schedule = {
-    # Rolling window of upcoming Timeslots, generated from each barber's
-    # WorkingHours. Safe to re-run (idempotent) — see
-    # appointments/management/commands/generate_timeslots.py.
+    
     'generate-timeslots-nightly': {
         'task': 'appointments.tasks.generate_timeslots_task',
         'schedule': crontab(hour=0, minute=30),
     },
+
 }
 
 

@@ -1,8 +1,7 @@
 from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 
-from .views import appointmentsView, TimeslotsView, WorkingHoursView
-
+from .views import TimeslotsView, WorkingHoursView, appointmentsView
 
 router = SimpleRouter()
 router.register('appointments', appointmentsView, basename='appointment')

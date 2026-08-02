@@ -7,7 +7,7 @@ from .models import User
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = [
+        fields = [  # noqa: RUF012
             'id', 'email', 'first_name', 'last_name',
             'phone_number', 'role', 'profile_photo_url', 'is_active',
         ]
@@ -22,9 +22,10 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ['id', 'email', 'password', 'first_name', 'last_name', 'phone_number']
-        read_only_fields = ['id']
-        extra_kwargs = {
+        fields = [ # noqa: RUF012
+            'id', 'email', 'password', 'first_name', 'last_name', 'phone_number']
+        read_only_fields = ['id']  # noqa: RUF012
+        extra_kwargs = {# noqa: RUF012
             'email': {'required': True, 'allow_null': False, 'allow_blank': False},
         }
 
@@ -39,14 +40,12 @@ class MeSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ['id', 'email', 'first_name', 'last_name', 'phone_number', 'role', 'profile_photo_url', 'is_active']
-        read_only_fields = ['id', 'email', 'role', 'is_active']
+        fields = ['id', 'email', 'first_name', 'last_name', 'phone_number', 'role', 'profile_photo_url', 'is_active']  # noqa: RUF012
+        read_only_fields = ['id', 'email', 'role', 'is_active']  # noqa: RUF012
 
 
 class BarberDirectorySerializer(serializers.ModelSerializer):
-    """Read-only directory entry so customers can browse barbers by name/photo
-    before picking a timeslot. `average_rating`/`review_count` are annotated
-    onto the queryset in Auth/views.py: BarbersView, not stored fields."""
+    
 
     bio = serializers.CharField(source='barber_profile.bio', read_only=True, allow_null=True)
     years_of_experience = serializers.IntegerField(source='barber_profile.years_of_experience', read_only=True)
@@ -56,7 +55,7 @@ class BarberDirectorySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = [
+        fields = [  # noqa: RUF012
             'id', 'first_name', 'last_name', 'profile_photo_url',
             'bio', 'years_of_experience', 'availability_status',
             'average_rating', 'review_count',
@@ -71,8 +70,8 @@ class AdminUserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = [
+        fields = [  # noqa: RUF012
             'id', 'email', 'first_name', 'last_name',
             'phone_number', 'role', 'profile_photo_url', 'is_active',
         ]
-        read_only_fields = ['id', 'email', 'first_name', 'last_name', 'phone_number', 'profile_photo_url']
+        read_only_fields = ['id', 'email', 'first_name', 'last_name', 'phone_number', 'profile_photo_url']  # noqa: RUF012

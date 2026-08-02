@@ -7,7 +7,13 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from .models import User
 from .permissions import IsAdmin
-from .serializers import AdminUserSerializer, BarberDirectorySerializer, MeSerializer, RegisterSerializer, UserSerializer
+from .serializers import (
+    AdminUserSerializer,
+    BarberDirectorySerializer,
+    MeSerializer,
+    RegisterSerializer,
+    UserSerializer,
+)
 
 
 class RegisterView(generics.CreateAPIView):
@@ -15,7 +21,7 @@ class RegisterView(generics.CreateAPIView):
     issues tokens so the client doesn't need a separate login round-trip."""
 
     serializer_class = RegisterSerializer
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny]  # noqa: RUF012
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
@@ -36,8 +42,8 @@ class MeView(generics.RetrieveUpdateAPIView):
     """GET/PATCH the authenticated user's own profile."""
 
     serializer_class = MeSerializer
-    permission_classes = [IsAuthenticated]
-    http_method_names = ['get', 'patch', 'head', 'options']
+    permission_classes = [IsAuthenticated]  # noqa: RUF012
+    http_method_names = ['get', 'patch', 'head', 'options']  # noqa: RUF012
 
     def get_object(self):
         return self.request.user
@@ -48,7 +54,7 @@ class BarbersView(mixins.ListModelMixin, mixins.RetrieveModelMixin, GenericViewS
     browse and pick a barber before looking at their timeslots."""
 
     serializer_class = BarberDirectorySerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated]  # noqa: RUF012
 
     def get_queryset(self):
         return (
@@ -69,8 +75,8 @@ class AdminUsersView(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.Up
     here too — only `role` and `is_active` can be changed."""
 
     serializer_class = AdminUserSerializer
-    permission_classes = [IsAdmin]
-    http_method_names = ['get', 'patch', 'head', 'options']
+    permission_classes = [IsAdmin]  # noqa: RUF012
+    http_method_names = ['get', 'patch', 'head', 'options']  # noqa: RUF012
 
     def get_queryset(self):
         queryset = User.objects.all().order_by('email')
