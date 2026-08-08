@@ -32,4 +32,4 @@ RUN mkdir -p /app/staticfiles /app/media \
 USER app
 
 ENTRYPOINT ["docker/entrypoint.sh"]
-CMD ["gunicorn", "Brbproject.wsgi:application", "-c" , "/app/gunicorn.conf.py"]
+CMD ["gunicorn", "Brbproject.wsgi:application", "-c" , "/app/gunicorn.cong.py"]
