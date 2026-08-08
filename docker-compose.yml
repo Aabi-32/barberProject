@@ -17,7 +17,10 @@ x-django-env: &django-env
 services:
   db:
     image: postgres:16-alpine
-    environment: *django-env
+    environment:
+      POSTGRES_DB: ${DB_NAME:-brbproject}
+      POSTGRES_USER: ${DB_USER:-brbproject}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-brbproject}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
