@@ -1,5 +1,6 @@
 from django.db import transaction
 from django.db.models import Q
+from ..tasks import send_push_task
 
 from ..models import ACTIVE_APPOINTMENT_STATUSES, Appointments, Timeslots
 from .exceptions import (
@@ -45,11 +46,16 @@ class appointmentService:
         if not timeslot.barber.is_active:
             raise AppointmentException("This barber is no longer active in the system.")
 
-        return Appointments.objects.create(
+        appointment= Appointments.objects.create(
             customer=customer,
             barber=timeslot.barber,
             timeslot=timeslot,
         )
+        transaction.on_commit(
+                lambda: appointmentService._notify_custoner_and_barber(appointment, "creation")
+            )
+        return appointment
+    
 
     @staticmethod
     @transaction.atomic
@@ -59,6 +65,9 @@ class appointmentService:
 
         appointment.status = 'confirmed'
         appointment.save(update_fields=['status', 'updated_at'])
+        transaction.on_commit(
+                        lambda: appointmentService._notify_custoner_only(appointment, "confirm")
+                    )
         return appointment
 
     @staticmethod
@@ -69,6 +78,9 @@ class appointmentService:
 
         appointment.status = 'cancelled'
         appointment.save(update_fields=['status', 'updated_at'])
+        transaction.on_commit(
+                        lambda: appointmentService._notify_custoner_and_barber(appointment, "cancel")
+                    )
         return appointment
 
     @staticmethod
@@ -79,6 +91,9 @@ class appointmentService:
 
         appointment.status = 'completed'
         appointment.save(update_fields=['status', 'updated_at'])
+        transaction.on_commit(
+                        lambda: appointmentService._notify_custoner_only(appointment, "completed")
+                    )
         return appointment
 
     @staticmethod
@@ -91,3 +106,31 @@ class appointmentService:
             Q(barber=user) | Q(customer=user),
             status__in=COMPLETED_APPOINTMENT_STATUSES,
         )
+    @staticmethod
+    def _notify_custoner_and_barber(appointment, action):
+
+
+        send_push_task.delay(
+            user_id= appointment.customer_id,
+            title= f"appointment {action} ",
+            body= f"your appointment is {action}",
+            related_object_id= appointment.id
+        )    
+        send_push_task.delay(
+                  user_id= appointment.barber_id,
+                  title= f"appointment {action} ",
+                  body= f"your appointment is {action}",
+                  related_object_id= appointment.id
+              )    
+
+    @staticmethod
+    def _notify_custoner_only(appointment, action):
+    
+        send_push_task.delay(
+            user_id= appointment.customer_id,
+            title= f"appointment {action}",
+            body= f"your appointment is {action}",
+            related_object_id= appointment.id,
+        )
+        
+        

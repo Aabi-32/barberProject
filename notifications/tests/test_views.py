@@ -1,4 +1,5 @@
-from rest_framework.test import APITestCase , APIClient
+from rest_framework.test import APITestCase , APIClient 
+from django.test import TransactionTestCase
 from unittest.mock import patch
 from django.urls import reverse
 from rest_framework import status
@@ -7,6 +8,7 @@ from notifications.services.notification import notificationService
 from Auth.models import DeviceToken
 from Auth.factories import UserFactory , BarberFactory , DeviceTokenFactory
 from appointments.factories import TimeslotsFactory , AppointmentFactory
+from appointments.services import appointmentService
 
 
 class TestNottificationEndpoints(APITestCase):
@@ -16,13 +18,16 @@ class TestNottificationEndpoints(APITestCase):
       self.customer= UserFactory()
       self.stranger = UserFactory()
       self.barber = BarberFactory()
+      self.targetslot= TimeslotsFactory(barber = self.barber)
       self.timeslot = TimeslotsFactory.create_batch(3)
 
-      self.appointment = AppointmentFactory(
-         barber= self.barber , 
-         customer=self.customer,
-         timeslot=self.timeslot[0],
-         )
+      self.appointment_data = {
+            'barber_id': self.barber.id,
+            'customer': self.customer,
+            'timeslot_id': self.targetslot.id,
+           
+        }
+      
    
    def test_list_requires_authentication(self):
       url = reverse('notification-list')
@@ -34,8 +39,14 @@ class TestNottificationEndpoints(APITestCase):
 
    def test_nottification_get_gives_loggged_in_user(self):
 
+      with self.captureOnCommitCallbacks(execute=True):
+        appointmentService.book_appointment(**self.appointment_data)
+
+      
+
       self.client.force_authenticate(user=self.customer)
 
+      
       url = reverse('notification-list')
 
       response = self.client.get(url)
@@ -48,6 +59,9 @@ class TestNottificationEndpoints(APITestCase):
 
 
    def test_retriev_returns_404_for_someone_else_nott(self):
+
+      with self.captureOnCommitCallbacks(execute=True):
+       appointmentService.book_appointment(**self.appointment_data)
 
       notification = notificationService.get_user_notifications(self.customer)
       
@@ -67,7 +81,10 @@ class TestNottificationEndpoints(APITestCase):
    
    def test_read_endpoint(self):
 
-      first = notificationService.get_user_notifications(user=self.customer).first()
+      with self.captureOnCommitCallbacks(execute=True):
+        appointmentService.book_appointment(**self.appointment_data)
+
+      first = notificationService.get_user_notifications(user=self.customer)[0]
 
 
       
@@ -87,12 +104,14 @@ class TestNottificationEndpoints(APITestCase):
    @patch('firebase_admin.messaging.send')
    def test_mark_all_endpoint(self, send_mock , mock_firebase):
      
-     AppointmentFactory(
-        customer=self.stranger,
-        barber=self.barber,
-        timeslot=self.timeslot[1]
-     )
-     
+     appointment_temp_data = {
+                 'barber_id': self.barber.id,
+                 'customer': self.stranger,
+                 'timeslot_id': self.targetslot.id,
+                
+             }
+     with self.captureOnCommitCallbacks(execute=True):
+         appointmentService.book_appointment(**appointment_temp_data)
 
      barber_nottif = notificationService.get_user_notifications(user=self.barber)
      stranger_nottif = notificationService.get_user_notifications(user=self.stranger)

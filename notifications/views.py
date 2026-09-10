@@ -13,7 +13,7 @@ from .services import notificationService
 class NotificationsView(mixins.ListModelMixin, mixins.RetrieveModelMixin, GenericViewSet):
 
     serializer_class = NotificationSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated]  # noqa: RUF012
 
     def get_queryset(self):
         return notificationService.get_user_notifications(self.request.user)

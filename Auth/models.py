@@ -72,3 +72,10 @@ class DeviceToken(models.Model):
     token = models.CharField(max_length=50)
     device_type = models.CharField(max_length=10)
     last_seen = models.DateTimeField(auto_now=True)
+
+class PasswordOTPReset(models.Model):
+    user=models.ForeignKey(User, on_delete=models.CASCADE , related_name='user_otp' )
+    reset_number= models.CharField(blank=False , max_length=6)
+
+    created_at= models.DateTimeField(auto_now_add=True)
+    is_used= models.BooleanField(default=False)

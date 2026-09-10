@@ -1,6 +1,7 @@
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 
+
 from .models import User
 
 
@@ -15,9 +16,8 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class RegisterSerializer(serializers.ModelSerializer):
-    """Self-registration. Always creates role='customer' — promotion to
-    barber/admin only happens through AdminUsersView."""
-
+    
+    
     password = serializers.CharField(write_only=True, validators=[validate_password], style={'input_type': 'password'})
 
     class Meta:
@@ -31,12 +31,22 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         password = validated_data.pop('password')
-        return User.objects.create_user(password=password, role='customer', **validated_data)
+        user = User.objects.create_user(password=password, 
+        role='customer', **validated_data)
+        try:
+            from .tasks import send_signup_welcome_email
+            send_signup_welcome_email.delay(
+                subject="Welcome to Brb",
+                message=" Welcome to the best Barber in the Town, we can not wait to serve you in your convinient time, please contact our Office for further enquries" ,
+                recipient_list=[user.email]
+            )
+        except Exception as e:
+            print(str(e))    
+        return user 
 
 
 class MeSerializer(serializers.ModelSerializer):
-    """GET/PATCH for the authenticated user's own profile. `role`/`is_active`/
-    `email` are immutable here — role changes go through AdminUsersView only."""
+   
 
     class Meta:
         model = User

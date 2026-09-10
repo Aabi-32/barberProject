@@ -15,8 +15,8 @@ def _init_firebase():
     if _firebase_initialized:
         return
     import firebase_admin
-    from firebase_admin import credentials
     from django.conf import settings
+    from firebase_admin import credentials
     if not firebase_admin._apps:
         cred = credentials.Certificate(settings.FIREBASE_CREDENTIALS_PATH)
         firebase_admin.initialize_app(cred)
@@ -53,24 +53,7 @@ class notificationService:
         except Exception as exc:
             logger.warning("FCM push failed for user %s: %s", user.pk, exc)
 
-    @staticmethod
-    def send_email(user, subject, message):
-        """Queues a transactional email for `user` via Celery (notifications.tasks.send_email_task).
-
-        Best-effort: a user with no email on file, or a broker that's
-        unreachable, is logged and swallowed rather than raised — email
-        delivery must never break the request/response cycle it was
-        triggered from (mirrors send_push's error handling below).
-        """
-        if not getattr(user, 'email', None):
-            return
-
-        from ..tasks import send_email_task
-        try:
-            send_email_task.delay(subject, message, [user.email])
-        except Exception as exc:
-            logger.warning('Could not queue email for user %s: %s', user.pk, exc)
-
+   
     @staticmethod
     def get_user_notifications(user):
         return Notification.objects.filter(recipient=user)

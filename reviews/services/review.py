@@ -1,8 +1,12 @@
+from django.db import transaction
+
 from appointments.models import Appointments
+from ..tasks import send_reviews_task_push
+
 from ..models import Reviews
 from .exceptions import (
-    AppointmentNotFoundException,
     AppointmentNotCompletedException,
+    AppointmentNotFoundException,
     NotYourAppointmentException,
     ReviewAlreadyExistsException,
 )
@@ -11,6 +15,7 @@ from .exceptions import (
 class reviewService:
 
     @staticmethod
+    @transaction.atomic()
     def create_review(appointment_id, customer, rating, comments=''):
         try:
             appointment = (
@@ -30,10 +35,20 @@ class reviewService:
         if Reviews.objects.filter(appointment=appointment).exists():
             raise ReviewAlreadyExistsException()
 
-        return Reviews.objects.create(
+        reviews= Reviews.objects.create(
             appointment=appointment,
             rating=rating,
             comments=comments,
+        )
+        barber_id = reviews.appointment.barber_id
+
+        transaction.on_commit(
+            lambda:    send_reviews_task_push.delay(
+                            user_id=barber_id,
+                            title="New Review",
+                            body=f"{reviews.customer} gave you {reviews.rating}★.",
+                            related_object_id=reviews.id
+                    )
         )
 
     @staticmethod
@@ -53,3 +68,5 @@ class reviewService:
             .select_related('appointment__barber')
             .order_by('-created_at')
         )
+
+   

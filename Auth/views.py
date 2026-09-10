@@ -2,6 +2,7 @@ from django.db.models import Avg, Count
 from rest_framework import generics, mixins, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.views import APIView
 from rest_framework.viewsets import GenericViewSet
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -14,17 +15,19 @@ from .serializers import (
     RegisterSerializer,
     UserSerializer,
 )
+from .service import confirm_password_reset, request_password_reset
 
 
 class RegisterView(generics.CreateAPIView):
-    """Self-registration. Always creates role='customer' and immediately
-    issues tokens so the client doesn't need a separate login round-trip."""
-
+  
+    
     serializer_class = RegisterSerializer
     permission_classes = [AllowAny]  # noqa: RUF012
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
+
+
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
         refresh = RefreshToken.for_user(user)
@@ -36,6 +39,7 @@ class RegisterView(generics.CreateAPIView):
             },
             status=status.HTTP_201_CREATED,
         )
+  
 
 
 class MeView(generics.RetrieveUpdateAPIView):
@@ -90,3 +94,37 @@ class AdminUsersView(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.Up
             queryset = queryset.filter(is_active=is_active.lower() in ('true', '1'))
 
         return queryset
+
+
+class PasswordResetRequestView(APIView):
+    permission_classes= [ AllowAny ]
+    def post(self, request):
+        email = request.data.get('email')
+        if not email:
+            return Response({"error": "Email is required"}, status=status.HTTP_400_BAD_REQUEST)
+
+        request_password_reset(email=email)
+
+        return Response({"message": "Email will be send if this email is registered"}, status=status.HTTP_200_OK)
+
+
+class PasswordResetConfirmView(APIView):
+    permission_classes =[ AllowAny ]
+    def post(self , request):
+       email = request.data.get('email')
+       otp_number= request.data.get('otp_number')
+       new_password= request.data.get('new_password')
+
+       if not all([email, new_password, otp_number]):
+           return Response({"error": "Email , OTP , and New password are all Required"},status=status.HTTP_400_BAD_REQUEST)
+
+       success , message = confirm_password_reset(
+           email=email,
+           OTP=otp_number , 
+           new_password=new_password
+       )
+
+       if not success :
+           return Response({"error": message}, status=status.HTTP_400_BAD_REQUEST)
+
+       return Response({"message": message}, status=status.HTTP_200_OK)
